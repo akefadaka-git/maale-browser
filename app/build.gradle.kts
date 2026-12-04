@@ -28,7 +28,7 @@ android {
 dependencies {
     implementation(project(":browser:engine-contract"))
 
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.10.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
