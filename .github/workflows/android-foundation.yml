@@ -79,13 +79,15 @@ jobs:
           ./gradlew --version
           ./gradlew --no-daemon --stacktrace clean :app:assembleDebug :app:testDebugUnitTest :browser:engine-contract:test
 
-      - name: Upload APK and build reports
+      - name: Upload APK and build/test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: maale-a3-1-build-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/*.apk
-            **/build/reports/**
+            **/build/test-results/**/*.xml
+            **/build/reports/tests/**/*.html
+            **/build/reports/**/*
           if-no-files-found: warn
           retention-days: 14
