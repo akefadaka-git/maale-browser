@@ -46,10 +46,10 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android API 37.2 platform
+      - name: Install Android API 37 extension level 2 platform
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager --channel=3 "platforms;android-37" "build-tools;37.0.0"
+          sdkmanager --channel=3 "platforms;android-37-ext2" "build-tools;37.0.0"
 
       - name: Build app and execute JVM tests
         run: |
