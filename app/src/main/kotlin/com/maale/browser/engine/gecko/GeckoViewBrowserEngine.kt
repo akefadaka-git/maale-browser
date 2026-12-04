@@ -42,6 +42,7 @@ class GeckoViewBrowserSession internal constructor(
 
     private var attachedView: GeckoView? = null
     private var navigationStateListener: ((Boolean, Boolean) -> Unit)? = null
+    private var pageLoadListener: ((Boolean) -> Unit)? = null
 
     init {
         geckoSession.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
@@ -53,6 +54,11 @@ class GeckoViewBrowserSession internal constructor(
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
                 forwardAvailable = canGoForward
                 navigationStateListener?.invoke(backAvailable, forwardAvailable)
+            }
+        })
+        geckoSession.setProgressDelegate(object : GeckoSession.ProgressDelegate {
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                pageLoadListener?.invoke(success)
             }
         })
     }
@@ -70,6 +76,12 @@ class GeckoViewBrowserSession internal constructor(
         requireMainThread()
         navigationStateListener = listener
         listener?.invoke(backAvailable, forwardAvailable)
+    }
+
+    /** Receives the success state after GeckoView finishes a page load. */
+    fun setPageLoadListener(listener: ((success: Boolean) -> Unit)?) {
+        requireMainThread()
+        pageLoadListener = listener
     }
 
     fun releaseView() {
