@@ -77,7 +77,7 @@ jobs:
       - name: Verify wrapper and build
         run: |
           ./gradlew --version
-          ./gradlew --no-daemon --stacktrace clean :app:assembleDebug :app:testDebugUnitTest :browser:engine-contract:test
+          ./gradlew --no-daemon --stacktrace --rerun-tasks clean :app:assembleDebug :app:testDebugUnitTest :browser:engine-contract:test
 
       - name: Upload APK and build/test reports
         if: always()
