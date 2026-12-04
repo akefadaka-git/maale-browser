@@ -1,0 +1,89 @@
+name: MAALE GeckoView ARM64 Runtime Acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maale-geckoview-runtime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  arm64-runtime-acceptance:
+    name: GeckoView runtime acceptance on ARM64 API 35
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Provision Gradle 9.9.3
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.3'
+          cache-provider: basic
+
+      - name: Verify Gradle Wrapper
+        run: |
+          ./gradlew --version
+          echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check -
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android API 35 platform and build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Boot ARM64 emulator and execute GeckoView acceptance tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set +e
+            mkdir -p app/build/reports/geckoview-runtime
+            adb wait-for-device
+            ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            echo "Connected emulator ABI: $ABI"
+            if [ "$ABI" != "arm64-v8a" ]; then
+              echo "Expected ARM64 emulator, got $ABI"
+              adb logcat -d > app/build/reports/geckoview-runtime/logcat.txt || true
+              exit 2
+            fi
+            ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:connectedDebugAndroidTest
+            RESULT=$?
+            adb shell dumpsys package com.maale.browser > app/build/reports/geckoview-runtime/package-dump.txt 2>&1 || true
+            adb logcat -d > app/build/reports/geckoview-runtime/logcat.txt || true
+            exit "$RESULT"
+
+      - name: Upload runtime acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maale-geckoview-arm64-runtime-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/androidTest-results/**/*
+            app/build/reports/androidTests/**/*
+            app/build/reports/geckoview-runtime/**/*
+            app/build/reports/**/index.html
+          if-no-files-found: warn
+          retention-days: 14
