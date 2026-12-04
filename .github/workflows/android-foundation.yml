@@ -55,6 +55,40 @@ jobs:
         run: |
           ./gradlew --no-daemon --stacktrace --rerun-tasks clean :app:assembleDebug :app:testDebugUnitTest :browser:engine-contract:test
 
+      - name: Audit ABI-specific APK contents and native payload
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          apk_dir = Path("app/build/outputs/apk/debug")
+          apks = sorted(apk_dir.glob("*.apk"))
+          expected = {"arm64-v8a", "armeabi-v7a", "x86_64"}
+          if len(apks) != len(expected):
+              raise SystemExit(f"Expected {len(expected)} ABI APKs, found {len(apks)}: {[p.name for p in apks]}")
+
+          observed = set()
+          for apk in apks:
+              with ZipFile(apk) as archive:
+                  names = archive.namelist()
+                  abi_dirs = {name.split("/")[1] for name in names if name.startswith("lib/") and name.count("/") >= 2}
+                  gecko_abis = {name.split("/")[1] for name in names if name.endswith("/libxul.so")}
+                  if len(abi_dirs) != 1 or len(gecko_abis) != 1 or abi_dirs != gecko_abis:
+                      raise SystemExit(f"{apk.name}: expected exactly one ABI with matching libxul.so; found dirs={abi_dirs}, Gecko={gecko_abis}")
+                  abi = next(iter(gecko_abis))
+                  if abi not in expected or abi in observed:
+                      raise SystemExit(f"Unexpected or duplicate ABI {abi} in {apk.name}")
+                  observed.add(abi)
+                  native = [(i.file_size, i.filename) for i in archive.infolist() if i.filename.startswith("lib/") and i.filename.endswith(".so")]
+                  print(f"{apk.name}: {apk.stat().st_size} bytes; ABI={abi}; native_payload={sum(n for n, _ in native)} bytes")
+                  for size, name in sorted(native, reverse=True)[:5]:
+                      print(f"  {size:>12} {name}")
+
+          if observed != expected:
+              raise SystemExit(f"ABI coverage mismatch: expected={expected}, observed={observed}")
+          print("ABI packaging audit passed: ARM64, ARMv7, x86_64; no universal APK.")
+          PY
+
       - name: Upload APK and JVM build/test reports
         if: always()
         uses: actions/upload-artifact@v4
