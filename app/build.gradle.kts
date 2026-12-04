@@ -17,6 +17,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // GeckoView ships large native runtimes. Produce ABI-specific APKs instead
+    // of one universal APK containing every architecture. GeckoView 161 in
+    // this dependency exposes ARMv7, ARM64, and x86_64 runtimes; x86 has no
+    // libxul.so and is therefore intentionally excluded.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildFeatures {
         compose = true
     }
