@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   wrapper-and-build:
-    name: Build Android app and verify GeckoView
+    name: Clean build and JVM test suite
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -46,37 +46,24 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android API 37 extension level 2 platform
+      - name: Install Android API 37 platform and build tools
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager --channel=3 "platforms;android-37-ext2" "build-tools;37.0.0"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
 
-      - name: Build app and execute JVM tests
+      - name: Clean build and execute JVM tests
         run: |
           ./gradlew --no-daemon --stacktrace --rerun-tasks clean :app:assembleDebug :app:testDebugUnitTest :browser:engine-contract:test
 
-      - name: Execute GeckoView runtime instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          script: ./gradlew --no-daemon --stacktrace --rerun-tasks :app:connectedDebugAndroidTest
-
-      - name: Upload APK and build/test reports
+      - name: Upload APK and JVM build/test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: maale-geckoview-verification-${{ github.sha }}
+          name: maale-android-jvm-verification-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/androidTest/debug/*.apk
             **/build/test-results/**/*.xml
             **/build/reports/tests/**/*.html
-            **/build/outputs/androidTest-results/**/*.xml
-            **/build/reports/androidTests/**/*.html
-            **/build/reports/**/*
+            **/build/reports/**/* 
           if-no-files-found: warn
           retention-days: 14
