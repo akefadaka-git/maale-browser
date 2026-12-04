@@ -64,6 +64,6 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             **/build/test-results/**/*.xml
             **/build/reports/tests/**/*.html
-            **/build/reports/**/* 
+            **/build/reports/**/*
           if-no-files-found: warn
           retention-days: 14
